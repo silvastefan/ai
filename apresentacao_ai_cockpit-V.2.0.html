@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Cockpit — Migration Factory | Stellantis</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#050510;--cyan:#00d4ff;--purple:#7c3aed;--amber:#f59e0b;--green:#10b981;--red:#ef4444;--text:#e2e8f0;--dim:#94a3b8;--card:rgba(255,255,255,0.04);--border:rgba(0,212,255,0.15)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;height:100vh;width:100vw;user-select:none}
+#prog{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--cyan),var(--purple),var(--amber));transition:width .4s;z-index:1000;box-shadow:0 0 10px var(--cyan)}
+#ctr{position:fixed;bottom:22px;right:32px;font-size:12px;color:var(--dim);z-index:1000;letter-spacing:2px}
+#ctr b{color:var(--cyan)}
+#dots{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:1000}
+.dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.2);cursor:pointer;transition:all .3s}
+.dot.on{background:var(--cyan);box-shadow:0 0 8px var(--cyan);width:22px;border-radius:4px}
+.nav-arrow{position:fixed;top:50%;transform:translateY(-50%);width:44px;height:44px;background:rgba(255,255,255,0.06);border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2000;transition:all .25s;font-size:18px;color:var(--dim)}
+.nav-arrow:hover{background:rgba(0,212,255,0.15);border-color:var(--cyan);color:var(--cyan)}
+#nav-prev{left:16px}
+#nav-next{right:16px}
+#kbd{position:fixed;bottom:22px;left:32px;font-size:10px;color:rgba(255,255,255,0.18);z-index:1000}
+#kbd kbd{background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:3px;padding:1px 5px;font-size:9px}
+#brand{position:fixed;top:18px;left:32px;font-size:12px;font-weight:700;color:rgba(255,255,255,0.25);letter-spacing:3px;z-index:1000;text-transform:uppercase}
+#brand span{color:var(--cyan)}
+#fsb{position:fixed;top:18px;right:32px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:7px;padding:5px 12px;font-size:10px;color:var(--dim);cursor:pointer;z-index:1000;transition:all .2s;letter-spacing:1px}
+#fsb:hover{background:rgba(0,212,255,0.1);color:var(--cyan);border-color:var(--cyan)}
+#slides{width:100vw;height:100vh;position:relative}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:56px 72px 72px;opacity:0;transform:translateX(50px);transition:all .45s cubic-bezier(.4,0,.2,1);pointer-events:none;overflow:hidden;z-index:1}
+.slide.on{opacity:1;transform:translateX(0);pointer-events:all}
+.slide.out{opacity:0;transform:translateX(-50px)}
+.slide::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 15% 50%,rgba(124,58,237,.07) 0%,transparent 55%),radial-gradient(ellipse at 85% 20%,rgba(0,212,255,.05) 0%,transparent 50%);pointer-events:none}
+.slide::after{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(0,212,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,.025) 1px,transparent 1px);background-size:55px 55px;pointer-events:none}
+#ptcl{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.p{position:absolute;width:2px;height:2px;background:var(--cyan);border-radius:50%;animation:fp linear infinite;opacity:0}
+@keyframes fp{0%{transform:translateY(100vh);opacity:0}10%{opacity:.5}90%{opacity:.2}100%{transform:translateY(-80px) translateX(var(--d));opacity:0}}
+.tag{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--cyan);margin-bottom:14px;font-weight:500;position:relative;z-index:1}
+h1{font-size:clamp(32px,5vw,60px);font-weight:800;line-height:1.1;text-align:center;position:relative;z-index:1;background:linear-gradient(135deg,#fff 0%,var(--cyan) 50%,var(--purple) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+h2{font-size:clamp(22px,3vw,36px);font-weight:700;color:#fff;position:relative;z-index:1;margin-bottom:6px}
+h2 .hl{color:var(--cyan)}
+h3{font-size:15px;font-weight:600;color:var(--cyan);margin-bottom:10px}
+.sub{font-size:clamp(13px,1.6vw,18px);color:var(--dim);text-align:center;max-width:680px;line-height:1.6;position:relative;z-index:1;margin-top:14px}
+.div{width:50px;height:2px;background:linear-gradient(90deg,var(--cyan),var(--purple));margin:14px auto;position:relative;z-index:1;border-radius:2px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px;position:relative;z-index:1;backdrop-filter:blur(8px);transition:all .3s}
+.card:hover{border-color:rgba(0,212,255,.4);background:rgba(0,212,255,.05);transform:translateY(-2px)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;position:relative;z-index:1}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;position:relative;z-index:1}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:100%;position:relative;z-index:1}
+.g8{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%;position:relative;z-index:1}
+.ac{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 10px;text-align:center;position:relative;z-index:1;transition:all .3s;cursor:default}
+.ac:hover{transform:translateY(-3px) scale(1.02);border-color:rgba(0,212,255,.5);box-shadow:0 8px 24px rgba(0,212,255,.1)}
+.ae{font-size:24px;display:block;margin-bottom:5px}
+.an{font-size:10px;font-weight:700;color:#fff;margin-bottom:3px}
+.ar{font-size:9px;color:var(--dim);line-height:1.4}
+.anum{position:absolute;top:7px;right:9px;font-size:9px;color:var(--cyan);font-weight:700;opacity:.5}
+.b{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:600;letter-spacing:.5px}
+.bc{background:rgba(0,212,255,.12);color:var(--cyan);border:1px solid rgba(0,212,255,.25)}
+.bp{background:rgba(124,58,237,.12);color:#a78bfa;border:1px solid rgba(124,58,237,.25)}
+.ba{background:rgba(245,158,11,.12);color:var(--amber);border:1px solid rgba(245,158,11,.25)}
+.bg{background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.25)}
+.br{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.25)}
+.dt{width:100%;border-collapse:collapse;position:relative;z-index:1;font-size:12px}
+.dt th{background:rgba(0,212,255,.08);color:var(--cyan);padding:8px 12px;text-align:left;font-weight:600;letter-spacing:1px;font-size:10px;text-transform:uppercase;border-bottom:1px solid var(--border)}
+.dt td{padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--text);vertical-align:middle}
+.dt tr:hover td{background:rgba(0,212,255,.03)}
+.mc{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;text-align:center;position:relative;z-index:1;overflow:hidden}
+.mc::before{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--cyan),var(--purple))}
+.mv{font-size:clamp(28px,4vw,48px);font-weight:900;background:linear-gradient(135deg,var(--cyan),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1;margin-bottom:6px}
+.ml{font-size:11px;color:var(--dim);letter-spacing:1px;text-transform:uppercase}
+.ms{font-size:10px;color:var(--green);margin-top:3px}
+.hb{background:linear-gradient(135deg,rgba(0,212,255,.07),rgba(124,58,237,.07));border:1px solid rgba(0,212,255,.18);border-radius:12px;padding:12px 20px;position:relative;z-index:1;width:100%}
+.hb p{font-size:13px;color:var(--text);line-height:1.6;text-align:center}
+.hb strong{color:var(--cyan)}
+.ah{background:linear-gradient(135deg,rgba(245,158,11,.08),rgba(124,58,237,.08));border:1px solid rgba(245,158,11,.3);border-radius:12px;padding:12px 20px;position:relative;z-index:1;width:100%}
+.ah p{font-size:13px;color:var(--text);line-height:1.6;text-align:center}
+.ah strong{color:var(--amber)}
+.rb{background:linear-gradient(135deg,rgba(239,68,68,.07),rgba(245,158,11,.07));border:1px solid rgba(239,68,68,.25);border-radius:12px;padding:12px 18px;position:relative;z-index:1;width:100%}
+.rb p{font-size:12px;color:var(--text);line-height:1.5}
+.rb strong{color:var(--amber)}
+.sh{width:100%;margin-bottom:18px;position:relative;z-index:1}
+.sh h2{margin-bottom:3px}
+.sh p{font-size:13px;color:var(--dim)}
+@keyframes fu{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.slide.on .a1{animation:fu .5s .08s both}
+.slide.on .a2{animation:fu .5s .16s both}
+.slide.on .a3{animation:fu .5s .24s both}
+.slide.on .a4{animation:fu .5s .32s both}
+.slide.on .a5{animation:fu .5s .40s both}
+.slide.on .a6{animation:fu .5s .48s both}
+.pg{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;width:100%;position:relative;z-index:1}
+.pc{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:12px 10px;text-align:center;transition:all .3s}
+.pc:hover{border-color:var(--purple);transform:scale(1.03)}
+.pn{font-size:20px;font-weight:900;color:var(--purple);line-height:1}
+.pt{font-size:9px;color:var(--dim);margin-top:3px;line-height:1.3}
+.ps{font-size:8px;color:var(--cyan);margin-top:3px;font-weight:600}
+.ct{width:100%;border-collapse:collapse;font-size:11px;position:relative;z-index:1}
+.ct th{background:rgba(124,58,237,.12);color:#a78bfa;padding:7px 11px;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:1px}
+.ct td{padding:7px 11px;border-bottom:1px solid rgba(255,255,255,.04);font-family:'Consolas','Monaco',monospace;font-size:10px}
+.ct td:first-child{color:#f87171}
+.ct td:nth-child(2){color:var(--green)}
+.ct td:last-child{color:var(--amber);font-family:inherit;font-size:9px}
+.cl{list-style:none;position:relative;z-index:1}
+.cl li{display:flex;align-items:flex-start;gap:9px;padding:6px 0;font-size:12px;color:var(--text);border-bottom:1px solid rgba(255,255,255,.04)}
+.cl li:last-child{border-bottom:none}
+.ci{color:var(--green);font-size:13px;flex-shrink:0;margin-top:1px}
+.ci.w{color:var(--amber)}
+.ci.i{color:var(--cyan)}
+.rm{width:100%;position:relative;z-index:1}
+.ri{display:flex;align-items:center;gap:14px;margin-bottom:9px}
+.rl{font-size:11px;color:var(--dim);width:200px;flex-shrink:0;text-align:right}
+.rbc{flex:1;height:24px;background:rgba(255,255,255,.05);border-radius:5px;overflow:hidden}
+.rb2{height:100%;border-radius:5px;display:flex;align-items:center;padding-left:10px;font-size:10px;font-weight:700;color:#000;transition:width 1.2s cubic-bezier(.4,0,.2,1);white-space:nowrap}
+.rb2.done{background:linear-gradient(90deg,var(--green),#34d399)}
+.rb2.act{background:linear-gradient(90deg,var(--cyan),#38bdf8)}
+.rb2.nxt{background:linear-gradient(90deg,var(--purple),#a78bfa)}
+.fp{background:rgba(0,0,0,.4);border:1px solid rgba(0,212,255,.12);border-radius:9px;padding:12px;font-family:'Consolas','Monaco',monospace;font-size:10px;color:var(--dim);line-height:1.9;position:relative;z-index:1}
+.fp .k{color:#a78bfa}
+.fp .v{color:var(--green)}
+.fp .s{color:var(--amber)}
+.fl{display:flex;align-items:center;gap:0;width:100%;position:relative;z-index:1;overflow-x:auto;padding:8px 0}
+.fn{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:9px 11px;text-align:center;min-width:95px;flex-shrink:0;transition:all .3s;position:relative}
+.fn:hover{border-color:var(--cyan);box-shadow:0 0 16px rgba(0,212,255,.12)}
+.fn .fi{font-size:17px;display:block;margin-bottom:3px}
+.fn .ft{font-size:10px;font-weight:600;color:#fff}
+.fn .fd{font-size:9px;color:var(--dim);margin-top:2px}
+.fa{color:var(--cyan);font-size:16px;padding:0 2px;flex-shrink:0;opacity:.5}
+.fn.hl{border-color:var(--amber);box-shadow:0 0 16px rgba(245,158,11,.15)}
+.fn.nw::after{content:'NOVO';position:absolute;top:-7px;right:-7px;background:var(--amber);color:#000;font-size:7px;font-weight:800;padding:2px 5px;border-radius:8px;letter-spacing:1px}
+@keyframes pulse{0%,100%{box-shadow:0 0 30px rgba(0,212,255,.12),inset 0 0 30px rgba(0,212,255,.04)}50%{box-shadow:0 0 50px rgba(0,212,255,.25),inset 0 0 50px rgba(0,212,255,.08)}}
+.logo-ring{width:110px;height:110px;border-radius:50%;border:2px solid rgba(0,212,255,.25);display:flex;align-items:center;justify-content:center;font-size:48px;margin-bottom:28px;position:relative;z-index:1;animation:pulse 3s ease-in-out infinite}
+.cc{position:relative;z-index:1;width:100%;max-width:380px}
+.sr{display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;z-index:1}
+.srw{width:110px;height:110px;position:relative}
+.srw svg{transform:rotate(-90deg)}
+.srt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.srn{font-size:26px;font-weight:900;color:var(--green)}
+.srl{font-size:9px;color:var(--dim)}
+#tip{position:fixed;top:18px;right:100px;background:rgba(0,0,0,.85);border:1px solid var(--border);border-radius:7px;padding:7px 14px;font-size:11px;color:var(--cyan);z-index:2000;opacity:0;transition:opacity .3s;pointer-events:none}
+.jf{display:flex;flex-direction:column;gap:7px;width:100%;position:relative;z-index:1}
+.jstep{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:9px 16px;transition:all .3s}
+.jstep:hover{border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.04)}
+.jnum{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--amber),#f97316);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#000;flex-shrink:0}
+.jtext{flex:1;font-size:12px;color:var(--text)}
+.jtext strong{color:var(--amber)}
+@keyframes amberPulse{0%,100%{box-shadow:0 0 20px rgba(245,158,11,.1)}50%{box-shadow:0 0 40px rgba(245,158,11,.3)}}
+</style>
+</head>
+<body>
+<div id="ptcl"></div>
+<div id="prog"></div>
+<div id="brand">STELLANTIS <span>AI COCKPIT</span></div>
+<button id="fsb" onclick="toggleFS()">⛶ FULLSCREEN</button>
+<div class="nav-arrow" id="nav-prev" onclick="prev()">&#8592;</div>
+<div class="nav-arrow" id="nav-next" onclick="next()">&#8594;</div>
+<div id="ctr">SLIDE <b id="cn">1</b> / <b>15</b></div>
+<div id="dots"></div>
+<div id="kbd"><kbd>←</kbd><kbd>→</kbd> navegar &nbsp;<kbd>F</kbd> fullscreen &nbsp;<kbd>Home</kbd><kbd>End</kbd> início/fim</div>
+<div id="tip"></div>
+<div id="slides">
+
+<!-- SLIDE 1: CAPA -->
+<div class="slide on" id="s1">
+  <div class="logo-ring a1">🤖</div>
+  <div class="tag a2">Stellantis · Data Engineering · 2026</div>
+  <h1 class="a3">AI Cockpit<br>Migration Factory</h1>
+  <p class="sub a4">8 Agentes de Inteligência Artificial para migração<br>automatizada de <strong style="color:var(--red)">GCP</strong> → <strong style="color:var(--amber)">AWS</strong> com destino <strong style="color:var(--cyan)">Snowflake</strong></p>
+  <div class="div a5"></div>
+  <div style="display:flex;gap:36px;margin-top:28px;position:relative;z-index:1" class="a6">
+    <div style="text-align:center"><span style="font-size:32px;font-weight:900;color:var(--cyan);display:block">8</span><span style="font-size:10px;color:var(--dim);letter-spacing:1px">AGENTES IA</span></div>
+    <div style="text-align:center"><span style="font-size:32px;font-weight:900;color:var(--purple);display:block">10</span><span style="font-size:10px;color:var(--dim);letter-spacing:1px">PADRÕES</span></div>
+    <div style="text-align:center"><span style="font-size:32px;font-weight:900;color:var(--amber);display:block">130+</span><span style="font-size:10px;color:var(--dim);letter-spacing:1px">OBJETOS BQ</span></div>
+    <div style="text-align:center"><span style="font-size:32px;font-weight:900;color:var(--green);display:block">67x</span><span style="font-size:10px;color:var(--dim);letter-spacing:1px">MAIS RÁPIDO</span></div>
+  </div>
+</div>
+
+<!-- SLIDE 2: O DESAFIO -->
+<div class="slide" id="s2">
+  <div class="sh a1">
+    <div class="tag">O Desafio</div>
+    <h2>De <span class="hl">GCP</span> para <span style="color:var(--amber)">AWS</span> — com consistência total</h2>
+    <p>Centenas de DAGs, Cloud Functions e DDLs precisam ser convertidos sem erros de padrão</p>
+  </div>
+  <table class="dt a2" style="margin-bottom:14px">
+    <thead><tr><th>Dimensão</th><th>GCP (Origem)</th><th>AWS (Destino)</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Orquestração</td><td>☁️ Cloud Composer</td><td>✈️ MWAA (Airflow)</td><td><span class="b bc">Automatizado</span></td></tr>
+      <tr><td>Processamento</td><td>⚡ Cloud Functions / Dataflow</td><td>🐳 EKS Pods (containers)</td><td><span class="b bc">Automatizado</span></td></tr>
+      <tr><td>Armazenamento analítico</td><td>📊 BigQuery</td><td>❄️ <strong style="color:var(--cyan)">Snowflake</strong></td><td><span class="b bg">Regra Absoluta</span></td></tr>
+      <tr><td>Objetos de banco (DDL)</td><td>📋 BigQuery DDL</td><td>❄️ Snowflake DDL</td><td><span class="b bc">Automatizado</span></td></tr>
+      <tr><td>Segredos</td><td>🔐 Secret Manager GCP</td><td>🔑 AWS Secrets Manager</td><td><span class="b ba">Mapeado</span></td></tr>
+      <tr><td>Storage intermediário</td><td>🪣 GCS</td><td>🪣 S3</td><td><span class="b ba">Mapeado</span></td></tr>
+    </tbody>
+  </table>
+  <div class="rb a3">
+    <p>⚠️ <strong>Regra Arquitetural Absoluta:</strong> O destino de <strong>TODOS</strong> os dados é sempre o <strong>Snowflake</strong>. Nunca BigQuery, RDS, DynamoDB ou S3 como destino final. Violações detectadas automaticamente pelo Validator.</p>
+  </div>
+</div>
+
+<!-- SLIDE 3: OS 8 AGENTES -->
+<div class="slide" id="s3">
+  <div class="sh a1">
+    <div class="tag">A Solução</div>
+    <h2>8 Agentes <span class="hl">Especializados</span></h2>
+    <p>Cada agente tem função única, permissões específicas e base de conhecimento própria</p>
+  </div>
+  <div class="g8 a2">
+    <div class="ac"><span class="anum">01</span><span class="ae">🔍</span><div class="an">Migration Analyst</div><div class="ar">Extrai metadados e classifica criticidade</div></div>
+    <div class="ac"><span class="anum">02</span><span class="ae">🏗️</span><div class="an">Migration Architect</div><div class="ar">Decide padrão de deploy e mapeia SDKs</div></div>
+    <div class="ac"><span class="anum">03</span><span class="ae">⚙️</span><div class="an">Migration Converter</div><div class="ar">10 padrões de conversão DAGs + Functions</div></div>
+    <div class="ac" style="border-color:rgba(245,158,11,.3)"><span class="anum" style="color:var(--amber)">04</span><span class="ae">🗄️</span><div class="an">Schema Converter</div><div class="ar">Converte DDL BigQuery → Snowflake</div><div style="margin-top:5px"><span class="b ba" style="font-size:8px">NOVO</span></div></div>
+    <div class="ac"><span class="anum">05</span><span class="ae">✅</span><div class="an">Migration Validator</div><div class="ar">Conversion Score 0–100 e relatório</div></div>
+    <div class="ac"><span class="anum">06</span><span class="ae">🧠</span><div class="an">Migration Learner</div><div class="ar">Aprende novos padrões automaticamente</div></div>
+    <div class="ac"><span class="anum">07</span><span class="ae">📋</span><div class="an">Architect Docs</div><div class="ar">Gera planos e specs em Markdown</div></div>
+    <div class="ac" style="border-color:rgba(245,158,11,.5);box-shadow:0 0 20px rgba(245,158,11,.1)"><span class="anum" style="color:var(--amber)">
+
+08</span><span class="ae">🎯</span><div class="an">Migration Orchestrator</div><div class="ar">Processa tarefas Jira com 1-3 projetos em batch</div><div style="margin-top:5px"><span class="b ba" style="font-size:8px">NOVO</span></div></div>
+  </div>
+  <div class="hb a3" style="margin-top:16px">
+    <p>Todos os agentes vivem no arquivo <strong>.aicockpitmodes</strong> (1.837+ linhas, YAML validado) e são ativados pelo <strong>AI Cockpit (Roo Code)</strong> — sem infraestrutura adicional necessária.</p>
+  </div>
+</div>
+
+<!-- SLIDE 4: ARQUITETURA FLUXO -->
+<div class="slide" id="s4">
+  <div class="sh a1">
+    <div class="tag">Arquitetura</div>
+    <h2>Fluxo <span class="hl">End-to-End</span> de Migração</h2>
+    <p>Do projeto GCP ao artefato AWS validado — orquestrado pelos 8 agentes</p>
+  </div>
+  <div class="fl a2">
+    <div class="fn"><span class="fi">📁</span><div class="ft">Projeto GCP</div><div class="fd">DAGs, Functions, DDLs</div></div>
+    <span class="fa">→</span>
+    <div class="fn"><span class="fi">🔍</span><div class="ft">Analyst</div><div class="fd">Extrai metadados</div></div>
+    <span class="fa">→</span>
+    <div class="fn"><span class="fi">🏗️</span><div class="ft">Architect</div><div class="fd">Plano de migração</div></div>
+    <span class="fa">→</span>
+    <div class="fn" style="border-color:rgba(124,58,237,.4)"><span class="fi">⚙️</span><div class="ft">Converter</div><div class="fd">DAGs + Functions</div></div>
+    <span class="fa">+</span>
+    <div class="fn nw hl"><span class="fi">🗄️</span><div class="ft">Schema Conv.</div><div class="fd">DDL BigQuery→SF</div></div>
+    <span class="fa">→</span>
+    <div class="fn"><span class="fi">✅</span><div class="ft">Validator</div><div class="fd">Score ≥ 80?</div></div>
+    <span class="fa">→</span>
+    <div class="fn" style="border-color:rgba(16,185,129,.4)"><span class="fi">🚀</span><div class="ft">Deploy AWS</div><div class="fd">MWAA + EKS + SF</div></div>
+  </div>
+  <div class="g3 a3" style="margin-top:16px">
+    <div class="card">
+      <h3>📥 Entrada</h3>
+      <ul class="cl">
+        <li><span class="ci i">▸</span>DAGs Airflow/Composer (.py)</li>
+        <li><span class="ci i">▸</span>Cloud Functions (Python)</li>
+        <li><span class="ci i">▸</span>BigQuery DDLs (CSV exports)</li>
+        <li><span class="ci i">▸</span>Queries SQL BigQuery</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>⚙️ Processamento</h3>
+      <ul class="cl">
+        <li><span class="ci">✓</span>Identificação de padrão (1 de 10)</li>
+        <li><span class="ci">✓</span>Substituição de SDKs GCP→AWS</li>
+        <li><span class="ci">✓</span>Conversão de tipos e funções SQL</li>
+        <li><span class="ci">✓</span>Validação automática (40+ checks)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>📤 Saída</h3>
+      <ul class="cl">
+        <li><span class="ci">✓</span>DAGs MWAA (.py)</li>
+        <li><span class="ci">✓</span>EKS containers (Dockerfile + script)</li>
+        <li><span class="ci">✓</span>DDLs Snowflake (.sql)</li>
+        <li><span class="ci">✓</span>Relatório de qualidade (JSON)</li>
+      </ul>
+    </div>
+  </div>
+  <div class="hb a4" style="margin-top:12px">
+    <p>Se <strong>Score &lt; 80</strong>: Validator devolve ao Converter com lista de issues. Se <strong>Score ≥ 80</strong>: artefatos aprovados para deploy. O <strong>Learner</strong> registra novos padrões automaticamente.</p>
+  </div>
+</div>
+
+<!-- SLIDE 5: ANALYST + ARCHITECT -->
+<div class="slide" id="s5">
+  <div class="sh a1">
+    <div class="tag">Agentes 01 e 02</div>
+    <h2>🔍 Analyst <span style="color:var(--dim);font-size:20px">+</span> 🏗️ <span class="hl">Architect</span></h2>
+    <p>Análise inteligente e planejamento estratégico antes de qualquer conversão</p>
+  </div>
+  <div class="g2 a2">
+    <div class="card">
+      <h3>🔍 Migration Analyst</h3>
+      <ul class="cl">
+        <li><span class="ci">✓</span><strong>Inventário de funções:</strong> nome, linguagem, SDKs GCP, variáveis de ambiente</li>
+        <li><span class="ci">✓</span><strong>Inventário SQL:</strong> tipo (SELECT/MERGE/DDL), tabelas, complexidade</li>
+        <li><span class="ci">✓</span><strong>Grafo de dependências:</strong> quais funções dependem de quais tabelas</li>
+        <li><span class="ci">✓</span><strong>Criticidade:</strong> CRÍTICO (Finance/Compliance) → BAIXO (experimental)</li>
+      </ul>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <span class="b bc">Lê .py</span><span class="b bc">Lê .sql</span><span class="b bc">Lê .json</span><span class="b bc">Lê .tf</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>🏗️ Migration Architect</h3>
+      <table class="dt" style="margin-bottom:10px">
+        <thead><tr><th>Padrão GCP</th><th>Decisão AWS</th></tr></thead>
+        <tbody>
+          <tr><td>Cloud Function simples</td><td><span class="b bc">EKSPodOperator</span></td></tr>
+          <tr><td>Function + Dataflow JDBC</td><td><span class="b bp">AWS Glue Job</span></td></tr>
+          <tr><td>DAG Composer</td><td><span class="b ba">DAG MWAA</span></td></tr>
+          <tr><td>Pub/Sub trigger</td><td><span class="b bg">SNS/SQS + Lambda</span></td></tr>
+        </tbody>
+      </table>
+      <div style="font-size:11px;color:var(--dim)">Mapeamentos automáticos de SDKs:</div>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;font-size:10px">
+        <span style="color:var(--red)">google.cloud.storage</span><span style="color:var(--dim)">→</span><span style="color:var(--green)">boto3 S3</span>
+        <span style="color:var(--dim)">|</span>
+        <span style="color:var(--red)">google.cloud.bigquery</span><span style="color:var(--dim)">→</span><span style="color:var(--green)">snowflake-connector</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SLIDE 6: CONVERTER -->
+<div class="slide" id="s6">
+  <div class="sh a1">
+    <div class="tag">Agente 03</div>
+    <h2>⚙️ Migration <span class="hl">Converter</span></h2>
+    <p>10 padrões de conversão validados com exemplos reais de projetos Stellantis</p>
+  </div>
+  <div class="pg a2">
+    <div class="pc"><div class="pn">6</div><div class="pt">E-Forms JDBC SL+TL Paralelo</div><div class="ps">SQL Server</div></div>
+    <div class="pc"><div class="pn">7</div><div class="pt">E-Forms JDBC SL+TL+BL Sequencial</div><div class="ps">SQL Server</div></div>
+    <div class="pc"><div class="pn">8</div><div class="pt">E-Forms JDBC SL+TL Sequencial</div><div class="ps">SQL Server</div></div>
+    <div class="pc"><div class="pn">9</div><div class="pt">ELOG JDBC SL Full Refresh</div><div class="ps">SQL Server</div></div>
+    <div class="pc"><div class="pn">10</div><div class="pt">Orquestração SqlSensor</div><div class="ps">BigQuery Logs</div></div>
+    <div class="pc"><div class="pn">11</div><div class="pt">MySQL User Params SL+TL</div><div class="ps">MySQL</div></div>
+    <div class="pc"><div class="pn">12</div><div class="pt">MySQL Full Refresh SL</div><div class="ps">MySQL</div></div>
+    <div class="pc"><div class="pn">13</div><div class="pt">MySQL User Params SL+TL+BL</div><div class="ps">MySQL</div></div>
+    <div class="pc"><div class="pn">14</div><div class="pt">SAP ZRFI S3 IBM Connect Direct</div><div class="ps">SAP / S3 IBM</div></div>
+    <div class="pc"><div class="pn">15</div><div class="pt">Cloud Function GCS Excel Trigger</div><div class="ps">GCS Excel</div></div>
+  </div>
+  <div class="g2 a3" style="margin-top:14px">
+    <div class="card">
+      <h3>Estrutura de Saída Padrão</h3>
+      <div style="font-family:'Consolas',monospace;font-size:11px;color:var(--dim);line-height:1.8">
+        <span style="color:var(--cyan)">aws-{projeto}/</span><br>
+        &nbsp;├── <span style="color:var(--purple)">ecr/{projeto}/{fn}/</span><br>
+        &nbsp;│&nbsp;&nbsp;&nbsp;├── <span style="color:var(--green)">script/{fn}.py</span> ← código convertido<br>
+        &nbsp;│&nbsp;&nbsp;&nbsp;└── <span style="color:var(--green)">image/Dockerfile.{fn}</span><br>
+        &nbsp;├── <span style="color:var(--purple)">airflow/{projeto}/</span><br>
+        &nbsp;│&nbsp;&nbsp;&nbsp;└── <span style="color:var(--green)">dag_{fn}.py</span><br>
+        &nbsp;└── <span style="color:var(--purple)">snowflake/{projeto}/</span><br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span style="color:var(--green)">ddl/</span> &nbsp;└── <span style="color:var(--green)">queries/</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Regras Obrigatórias de Conversão</h3>
+      <ul class="cl">
+        <li><span class="ci">✓</span>Remover todos os imports <code style="color:var(--red);font-size:10px">google.cloud.*</code></li>
+        <li><span class="ci">✓</span>Substituir <code style="color:var(--red);font-size:10px">bigquery.Client()</code> → <code style="color:var(--green);font-size:10px">snowflake.connector.connect()</code></li>
+        <li><span class="ci">✓</span>Substituir <code style="color:var(--red);font-size:10px">storage.Client()</code> → <code style="color:var(--green);font-size:10px">boto3.client('s3')</code></li>
+        <li><span class="ci">✓</span>Assinatura: <code style="color:var(--green);font-size:10px">def func(event=None, context=None)</code></li>
+        <li><span class="ci w">⚠</span>Destino SEMPRE Snowflake — nunca BigQuery/RDS/S3</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- SLIDE 7: SCHEMA CONVERTER -->
+<div class="slide" id="s7">
+  <div class="sh a1">
+    <div class="tag">Agente 04 · NOVO</div>
+    <h2>🗄️ Migration <span class="hl">Schema Converter</span></h2>
+    <p>Converte ~130 objetos de banco de dados BigQuery → Snowflake automaticamente</p>
+  </div>
+  <div class="g2 a2">
+    <div>
+      <table class="dt" style="margin-bottom:12px">
+        <thead><tr><th>Dataset BigQuery</th><th>Schema Snowflake</th><th>Objetos</th></tr></thead>
+        <tbody>
+          <tr><td>SAP</td><td><span class="b bc">TL_SAP</span></td><td>25 tab + 12 views</td></tr>
+          <tr><td>AnaliseFiscal</td><td><span class="b bc">TL_ANALISEFISCAL</span></td><td>17 tabelas</td></tr>
+          <tr><td>RecuperacaoFiscal</td><td><span class="b bc">TL_RECUPERACAOFISCAL</span></td><td>25 tab + 20 views</td></tr>
+          <tr><td>Staging</td><td><span class="b bp">SL / SL_FIN</span></td><td>~40 tabelas</td></tr>
+          <tr><td>Eforms</td><td><span class="b bc">TL_EFORMS</span></td><td>~30 tab + 16 views</td></tr>
+        </tbody>
+      </table>
+      <div class="rb">
+        <p>⚠️ <strong>ZOOM</strong> e <strong>DimensaoCorporativa</strong> (data-lake-brain): mapeamento manual necessário — datasets externos não mapeados.</p>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:10px">Conversões Críticas BigQuery → Snowflake</h3>
+      <table class="ct">
+        <thead><tr><th>BigQuery</th><th>Snowflake</th><th>Obs</th></tr></thead>
+        <tbody>
+          <tr><td>date_trunc(col, MONTH)</td><td>DATE_TRUNC('MONTH', col)</td><td>⚠️ Args invertidos!</td></tr>
+          <tr><td>REGEXP_CONTAINS(s, p)</td><td>REGEXP_LIKE(s, p)</td><td></td></tr>
+          <tr><td>ARRAY_LENGTH(arr)</td><td>ARRAY_SIZE(arr)</td><td></td></tr>
+          <tr><td>INSTR(str, sub)</td><td>POSITION(sub IN str)</td><td></td></tr>
+          <tr><td>CAST(x AS NUMERIC)</td><td>CAST(x AS NUMBER(38,9))</td><td></td></tr>
+          <tr><td>PARTITION BY DATE_TRUNC</td><td><em style="color:var(--dim)">(removido)</em></td><td>Sem equiv. SF</td></tr>
+          <tr><td>STRING / INT64 / FLOAT64</td><td>VARCHAR / NUMBER(38,0) / FLOAT</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SLIDE 8: VALIDATOR + LEARNER -->
+<div class="slide" id="s8">
+  <div class="sh a1">
+    <div class="tag">Agentes 05 e 06</div>
+    <h2>✅ Validator <span style="color:var(--dim);font-size:20px">+</span> 🧠 <span class="hl">Learner</span></h2>
+    <p>Garantia de qualidade automática e base de conhecimento que cresce sozinha</p>
+  </div>
+  <div class="g2 a2">
+    <div class="card">
+      <h3>✅ Migration Validator — Conversion Score</h3>
+      <div style="display:flex;align-items:center;gap:20px;margin-bottom:12px">
+        <div class="sr">
+          <div class="srw">
+            <svg width="110" height="110" viewBox="0 0 110 110">
+              <circle cx="55" cy="55" r="46" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10"/>
+              <circle cx="55" cy="55" r="46" fill="none" stroke="var(--green)" stroke-width="10" stroke-dasharray="289" stroke-dashoffset="29" stroke-linecap="round"/>
+            </svg>
+            <div class="srt"><span class="srn">90</span><span class="srl">SCORE</span></div>
+          </div>
+          <span class="b bg">APROVADO</span>
+        </div>
+        <div style="flex:1">
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;justify-content:space-between;font-size:11px"><span style="color:var(--dim)">Score ≥ 80</span><span class="b bg">✅ APROVADO</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:11px"><span style="color:var(--dim)">Score 60–79</span><span class="b ba">⚠️ REVISÃO</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:11px"><span style="color:var(--dim)">Score &lt; 60</span><span class="b br">❌ REPROVADO</span></div>
+          </div>
+        </div>
+      </div>
+      <ul class="cl" style="font-size:11px">
+        <li><span class="ci">✓</span>Nenhum import google.cloud.* presente</li>
+        <li><span class="ci">✓</span>Destino final é Snowflake (regra absoluta)</li>
+        <li><span class="ci">✓</span>Base image python:3.11-slim (não 3.9)</li>
+        <li><span class="ci">✓</span>DAG_ID segue padrão data-lake-{projeto}-{fn}</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>🧠 Migration Learner — Auto-aprendizado</h3>
+      <div class="fp" style="margin-bottom:10px">
+        <span class="k">"operadores_gcp"</span>: [<span class="s">"DataflowTemplatedJobStartOperator"</span>],<br>
+        <span class="k">"fonte_dados_gcp"</span>: <span class="s">"SQL Server via JDBC"</span>,<br>
+        <span class="k">"fluxo_tasks_aws"</span>: <span class="s">"paralelo"</span>,<br>
+        <span class="k">"num_ekspod_tasks"</span>: <span class="v">3</span>,<br>
+        <span class="k">"tem_view_bl"</span>: <span class="v">false</span>
+      </div>
+      <ul class="cl" style="font-size:11px">
+        <li><span class="ci i">▸</span>Dev humano cria projeto AWS de referência</li>
+        <li><span class="ci i">▸</span>Learner extrai fingerprint do par GCP/AWS</li>
+        <li><span class="ci">✓</span>Se novo: registra PADRÃO N+1 automaticamente</li>
+        <li><span class="ci">✓</span>Disponível para todas as equipes imediatamente</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- SLIDE 9: MIGRATION ORCHESTRATOR (NOVO) -->
+<div class="slide" id="s9">
+  <div class="sh a1">
+    <div class="tag">Agente 08 · NOVO · Divisor de Água</div>
+    <h2>🎯 Migration <span style="color:var(--amber)">Orchestrator</span></h2>
+    <p>Automação completa de tarefas Jira — processa 1 a 3 projetos em uma única instrução</p>
+  </div>
+  <div class="g2 a2">
+    <div>
+      <div class="ah" style="margin-bottom:12px">
+        <p>O dev cola o template <strong>prompt_jira.txt</strong> preenchido e o Orchestrator entrega <strong>todos os artefatos + relatório Jira</strong> sem intervenção manual.</p>
+      </div>
+      <div class="jf">
+        <div class="jstep">
+          <div class="jnum">1</div>
+          <div class="jtext">Dev preenche <strong>prompt_jira.txt</strong> com JIRA ID + 1-3 projetos GCP→AWS</div>
+          <span class="b ba">INPUT</span>
+        </div>
+        <div class="jstep">
+          <div class="jnum">2</div>
+          <div class="jtext">Orchestrator <strong>identifica o tipo</strong> de cada projeto: DAG, CLOUD_FUNCTION ou DDL_BIGQUERY</div>
+          <span class="b bc">ANÁLISE</span>
+        </div>
+        <div class="jstep">
+          <div class="jnum">3</div>
+          <div class="jtext">Aplica o <strong>padrão correto (6–15)</strong> e gera todos os artefatos AWS para cada projeto</div>
+          <span class="b bp">CONVERSÃO</span>
+        </div>
+        <div class="jstep">
+          <div class="jnum">4</div>
+          <div class="jtext"><strong>Valida internamente</strong> cada projeto (Conversion Score ≥ 80) antes de entregar</div>
+          <span class="b bg">VALIDAÇÃO</span>
+        </div>
+        <div class="jstep">
+          <div class="jnum">5</div>
+          <div class="jtext">Entrega <strong>relatório consolidado</strong> formatado para colar no comentário do Jira + checklist de PR</div>
+          <span class="b ba">OUTPUT</span>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h3 style="color:var(--amber);margin-bottom:10px">Exemplo: Tarefa Jira com 3 Projetos</h3>
+      <div class="fp" style="margin-bottom:12px;font-size:9px;line-height:1.8">
+        <span class="k">JIRA:</span> <span class="s">FIN-1234</span> — Sprint 12<br>
+        <span class="k">PROJETO 1:</span> <span class="v">DAG</span> | eforms_cmp_saida → dag_sf_eforms<br>
+        <span class="k">PROJETO 2:</span> <span class="v">DAG</span> | sap_zrfi_s3 → dag_sf_sap_zrfi<br>
+        <span class="k">PROJETO 3:</span> <span class="v">DDL_BIGQUERY</span> | dataset SAP → TL_SAP<br>
+        <span style="color:var(--dim)">─────────────────────────────────</span><br>
+        <span class="k">Resultado:</span><br>
+        <span class="v">✅ PROJETO 1</span> — Score: 94/100 — Padrão 6<br>
+        <span class="v">✅ PROJETO 2</span> — Score: 91/100 — Padrão 14<br>
+        <span class="v">✅ PROJETO 3</span> — 37 objetos convertidos<br>
+        <span class="s">📋 Relatório colado no Jira FIN-1234</span>
+      </div>
+      <div class="card" style="border-color:rgba(245,158,11,.3)">
+        <h3 style="color:var(--amber);font-size:13px;margin-bottom:8px">🏆 Impacto para a Compass UOL</h3>
+        <ul class="cl" style="font-size:11px">
+          <li><span class="ci" style="color:var(--amber)">★</span>Capacidade de absorver <strong>mais projetos</strong> de migração</li>
+          <li><span class="ci" style="color:var(--amber)">★</span>Dev entrega <strong>3 projetos</strong> no tempo de 1 manual</li>
+          <li><span class="ci" style="color:var(--amber)">★</span>Relatório Jira <strong>automático</strong> — zero retrabalho</li>
+          <li><span class="ci" style="color:var(--amber)">★</span>Checklist de PR gerado — <strong>code review padronizado</strong></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SLIDE 10: GRÁFICOS -->
+<div class="slide" id="s10">
+  <div class="sh a1">
+    <div class="tag">Cobertura e Distribuição</div>
+    <h2>O que os <span class="hl">Agentes Cobrem</span></h2>
+    <p>Distribuição dos 10 padrões de conversão e cobertura de objetos de banco</p>
+  </div>
+  <div class="g2 a2" style="align-items:center">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px">
+      <h3 style="text-align:center">Padrões por Fonte de Dados</h3>
+      <div class="cc"><canvas id="chartPie"></canvas></div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px">
+      <h3 style="text-align:center">Objetos BigQuery por Dataset</h3>
+      <div class="cc"><canvas id="chartBar"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- SLIDE 11: ROI -->
+<div class="slide" id="s11">
+  <div class="sh a1">
+    <div class="tag">Benefícios e ROI</div>
+    <h2>Velocidade <span class="hl">67x Maior</span></h2>
+    <p>Comparativo de tempo manual vs. com AI Cockpit por atividade</p>
+  </div>
+  <div class="a2" style="width:100%;position:relative;z-index:1">
+    <canvas id="chartROI" style="max-height:240px"></canvas>
+  </div>
+  <div class="g4 a3" style="margin-top:14px">
+    <div class="mc"><div class="mv">48x</div><div class="ml">Análise de Projeto</div><div class="ms">4h → 5 min</div></div>
+    <div class="mc"><div class="mv">12x</div><div class="ml">Conversão de DAG</div><div class="ms">2h → 10 min</div></div>
+    <div class="mc"><div class="mv">15x</div><div class="ml">Conversão DDL</div><div class="ms">30 min → 2 min</div></div>
+    <div class="mc"><div class="mv">3x</div><div class="ml">Projetos por Sprint</div><div class="ms">Orchestrator batch</div></div>
+  </div>
+</div>
+
+<!-- SLIDE 12: GUIA POR EQUIPE -->
+<div class="slide" id="s12">
+  <div class="sh a1">
+    <div class="tag">Como Usar</div>
+    <h2>Guia Rápido <span class="hl">por Equipe</span></h2>
+    <p>Quatro fluxos de uso para diferentes perfis — sem configuração adicional</p>
+  </div>
+  <div class="g
+
+4 a4">
+    <div class="card">
+      <div style="font-size:26px;margin-bottom:8px">🔄</div>
+      <h3>Equipes que migram DAGs</h3>
+      <ol style="list-style:none">
+        <li style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--cyan);font-weight:700;min-width:20px">1.</span>Abrir AI Cockpit no modo <strong>🔍 Analyst</strong></li>
+        <li style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--cyan);font-weight:700;min-width:20px">2.</span>Informar caminho do projeto GCP</li>
+        <li style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--cyan);font-weight:700;min-width:20px">3.</span>Mudar para <strong>⚙️ Converter</strong> e executar</li>
+        <li style="display:flex;gap:10px;padding:6px 0;font-size:12px"><span style="color:var(--cyan);font-weight:700;min-width:20px">4.</span>Mudar para <strong>✅ Validator</strong> para validar</li>
+      </ol>
+      <div style="margin-top:10px"><span class="b bc">DAGs MWAA</span> <span class="b bp">EKS Containers</span></div>
+    </div>
+    <div class="card">
+      <div style="font-size:26px;margin-bottom:8px">🗄️</div>
+      <h3>Equipes que migram DDL</h3>
+      <ol style="list-style:none">
+        <li style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--amber);font-weight:700;min-width:20px">1.</span>Abrir no modo <strong>🗄️ Schema Converter</strong></li>
+        <li style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--amber);font-weight:700;min-width:20px">2.</span>Informar dataset e objeto a converter</li>
+        <li style="display:flex;gap:10px;padding:6px 0;font-size:12px"><span style="color:var(--amber);font-weight:700;min-width:20px">3.</span>Receber arquivo <code style="color:var(--green)">.sql</code> Snowflake pronto</li>
+      </ol>
+      <div style="margin-top:10px"><span class="b ba">DDLs Snowflake</span> <span class="b bg">Views Convertidas</span></div>
+    </div>
+    <div class="card">
+      <div style="font-size:26px;margin-bottom:8px">🧠</div>
+      <h3>Equipes com padrões novos</h3>
+      <ol style="list-style:none">
+        <li style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--green);font-weight:700;min-width:20px">1.</span>Criar projeto AWS manualmente (referência)</li>
+        <li style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--green);font-weight:700;min-width:20px">2.</span>Abrir no modo <strong>🧠 Learner</strong></li>
+        <li style="display:flex;gap:10px;padding:6px 0;font-size:12px"><span style="color:var(--green);font-weight:700;min-width:20px">3.</span>Padrão registrado para todas as equipes</li>
+      </ol>
+      <div style="margin-top:10px"><span class="b bg">Padrão N+1 Registrado</span></div>
+    </div>
+    <div class="card" style="border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.03)">
+      <div style="font-size:26px;margin-bottom:8px">🎯</div>
+      <h3 style="color:var(--amber)">Tarefas Jira (1-3 projetos)</h3>
+      <ol style="list-style:none">
+        <li style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--amber);font-weight:700;min-width:20px">1.</span>Preencher <strong>prompt_jira.txt</strong> com os projetos</li>
+        <li style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--amber);font-weight:700;min-width:20px">2.</span>Colar no modo <strong>🎯 Orchestrator</strong></li>
+        <li style="display:flex;gap:10px;padding:6px 0;font-size:12px"><span style="color:var(--amber);font-weight:700;min-width:20px">3.</span>Colar relatório no comentário do Jira</li>
+      </ol>
+      <div style="margin-top:10px"><span class="b ba">Batch 1-3 Projetos</span> <span class="b bg">Relatório Auto</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- SLIDE 13: ROADMAP -->
+<div class="slide" id="s13">
+  <div class="sh a1">
+    <div class="tag">Estado Atual e Próximos Passos</div>
+    <h2>Roadmap <span class="hl">Migration Factory</span></h2>
+    <p>O que está concluído, em andamento e planejado</p>
+  </div>
+  <div class="rm a2">
+    <div class="ri"><div class="rl">8 Agentes operacionais</div><div class="rbc"><div class="rb2 done" style="width:100%">✅ CONCLUÍDO — Mai/2026</div></div></div>
+    <div class="ri"><div class="rl">10 Padrões de conversão DAG</div><div class="rbc"><div class="rb2 done" style="width:100%">✅ CONCLUÍDO — Mai/2026</div></div></div>
+    <div class="ri"><div class="rl">130 objetos BigQuery mapeados</div><div class="rbc"><div class="rb2 done" style="width:100%">✅ CONCLUÍDO — Mai/2026</div></div></div>
+    <div class="ri"><div class="rl">Migration Orchestrator (batch Jira)</div><div class="rbc"><div class="rb2 done" style="width:100%">✅ CONCLUÍDO — Mai/2026</div></div></div>
+    <div class="ri"><div class="rl">Template prompt_jira.txt</div><div class="rbc"><div class="rb2 done" style="width:100%">✅ CONCLUÍDO — Mai/2026</div></div></div>
+    <div class="ri"><div class="rl">Conversão DDLs SAP (37 objetos)</div><div class="rbc"><div class="rb2 act" style="width:55%">🔄 EM ANDAMENTO — Jun/2026</div></div></div>
+    <div class="ri"><div class="rl">Conversão DDLs Eforms (46 obj.)</div><div class="rbc"><div class="rb2 act" style="width:40%">🔄 EM ANDAMENTO — Jun/2026</div></div></div>
+    <div class="ri"><div class="rl">Mapeamento ZOOM schema</div><div class="rbc"><div class="rb2 nxt" style="width:0%;min-width:160px">📋 PLANEJADO — Jul/2026</div></div></div>
+    <div class="ri"><div class="rl">Padrão 16+ (novos projetos)</div><div class="rbc"><div class="rb2 nxt" style="width:0%;min-width:160px">📋 CONTÍNUO — Ago/2026+</div></div></div>
+  </div>
+</div>
+
+<!-- SLIDE 14: MÉTRICAS FINAIS -->
+<div class="slide" id="s14">
+  <div class="sh a1">
+    <div class="tag">Resumo Executivo</div>
+    <h2>Métricas <span class="hl">da Plataforma</span></h2>
+    <p>Estado atual da Migration Factory em números</p>
+  </div>
+  <div class="g4 a2" style="margin-bottom:16px">
+    <div class="mc"><div class="mv">8</div><div class="ml">Agentes IA</div><div class="ms">Especializados e validados</div></div>
+    <div class="mc"><div class="mv">10</div><div class="ml">Padrões DAG</div><div class="ms">Com exemplos reais</div></div>
+    <div class="mc"><div class="mv">130+</div><div class="ml">Objetos BigQuery</div><div class="ms">Mapeados para Snowflake</div></div>
+    <div class="mc"><div class="mv">3x</div><div class="ml">Projetos por Tarefa</div><div class="ms">Orchestrator batch Jira</div></div>
+  </div>
+  <div class="g3 a3">
+    <div class="mc"><div class="mv">1.837+</div><div class="ml">Linhas de conhecimento</div><div class="ms">.aicockpitmodes YAML validado</div></div>
+    <div class="mc"><div class="mv">67x</div><div class="ml">Ganho de velocidade</div><div class="ms">Novo padrão: 1 semana → 15 min</div></div>
+    <div class="mc"><div class="mv">100%</div><div class="ml">Consistência arquitetural</div><div class="ms">Destino sempre Snowflake</div></div>
+  </div>
+  <div class="ah a4" style="margin-top:14px">
+    <p>O <strong>Migration Orchestrator</strong> permite que a Compass UOL absorva <strong>mais projetos de migração</strong> com o mesmo time. Cada tarefa Jira entrega até 3 projetos completos com relatório automático.</p>
+  </div>
+</div>
+
+<!-- SLIDE 15: CALL TO ACTION -->
+<div class="slide" id="s15">
+  <div class="logo-ring a1" style="width:90px;height:90px;font-size:38px;margin-bottom:20px">🚀</div>
+  <div class="tag a2">Próximos Passos · Compass UOL</div>
+  <h1 class="a3" style="font-size:clamp(28px,4vw,50px)">Pronto para Escalar</h1>
+  <p class="sub a4">Os 8 agentes estão operacionais. O Orchestrator multiplica a capacidade de entrega.<br>Cada projeto migrado fortalece a base de conhecimento coletiva.</p>
+  <div class="div a5"></div>
+  <div class="g4 a5" style="max-width:860px;margin-top:18px">
+    <div class="card" style="text-align:center">
+      <div style="font-size:26px;margin-bottom:8px">📋</div>
+      <div style="font-size:12px;font-weight:700;color:#fff;margin-bottom:4px">Onboarding de Equipes</div>
+      <div style="font-size:11px;color:var(--dim)">Workshop de 2h para cada equipe usar os agentes</div>
+    </div>
+    <div class="card" style="text-align:center;border-color:rgba(245,158,11,.3)">
+      <div style="font-size:26px;margin-bottom:8px">🎯</div>
+      <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:4px">Orchestrator em Produção</div>
+      <div style="font-size:11px;color:var(--dim)">Usar prompt_jira.txt em todas as sprints de migração</div>
+    </div>
+    <div class="card" style="text-align:center">
+      <div style="font-size:26px;margin-bottom:8px">🗄️</div>
+      <div style="font-size:12px;font-weight:700;color:#fff;margin-bottom:4px">Conversão DDL em Massa</div>
+      <div style="font-size:11px;color:var(--dim)">Converter 130+ objetos BigQuery com Schema Converter</div>
+    </div>
+    <div class="card" style="text-align:center">
+      <div style="font-size:26px;margin-bottom:8px">🧠</div>
+      <div style="font-size:12px;font-weight:700;color:#fff;margin-bottom:4px">Crescimento da Base</div>
+      <div style="font-size:11px;color:var(--dim)">Cada equipe ensina novos padrões via Learner</div>
+    </div>
+  </div>
+  <div class="a6" style="margin-top:20px;position:relative;z-index:1;text-align:center">
+    <code style="background:rgba(0,212,255,.08);border:1px solid rgba(0,212,255,.2);border-radius:8px;padding:7px 18px;font-size:12px;color:var(--cyan)">.aicockpitmodes</code>
+    <span style="color:var(--dim);margin:0 10px">·</span>
+    <code style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:8px;padding:7px 18px;font-size:12px;color:var(--green)">YAML VÁLIDO ✓</code>
+    <span style="color:var(--dim);margin:0 10px">·</span>
+    <code style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:7px 18px;font-size:12px;color:var(--amber)">8 AGENTES ATIVOS</code>
+  </div>
+</div>
+
+</div><!-- /slides -->
+
+<script>
+const TOTAL = 15;
+let cur = 0;
+let chartsInit = false;
+
+(function(){
+  const c = document.getElementById('ptcl');
+  for(let i=0;i<28;i++){
+    const p = document.createElement('div');
+    p.className='p';
+    const drift = (Math.random()-0.5)*200;
+    p.style.cssText=`left:${Math.random()*100}%;animation-duration:${8+Math.random()*12}s;animation-delay:${Math.random()*10}s;--d:${drift}px;opacity:0`;
+    c.appendChild(p);
+  }
+})();
+
+const dotsEl = document.getElementById('dots');
+for(let i=0;i<TOTAL;i++){
+  const d = document.createElement('div');
+  d.className='dot'+(i===0?' on':'');
+  d.onclick=()=>goTo(i);
+  d.title=`Slide ${i+1}`;
+  dotsEl.appendChild(d);
+}
+
+function goTo(n){
+  if(n<0||n>=TOTAL||n===cur) return;
+  const slides = document.querySelectorAll('.slide');
+  slides[cur].classList.remove('on');
+  slides[cur].classList.add('out');
+  setTimeout(()=>slides[cur-0].classList.remove('out'),500);
+  cur=n;
+  slides[cur].classList.add('on');
+  updateUI();
+  if(cur===9&&!chartsInit) initCharts();
+}
+
+function next(){ goTo(cur+1); }
+function prev(){ goTo(cur-1); }
+
+function updateUI(){
+  document.getElementById('prog').style.width=((cur+1)/TOTAL*100)+'%';
+  document.getElementById('cn').textContent=cur+1;
+  document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('on',i===cur));
+}
+
+document.addEventListener('keydown',e=>{
+  switch(e.key){
+    case 'ArrowRight': case 'ArrowDown': case ' ': e.preventDefault(); next(); break;
+    case 'ArrowLeft':  case 'ArrowUp':             e.preventDefault(); prev(); break;
+    case 'Home': goTo(0); break;
+    case 'End':  goTo(TOTAL-1); break;
+    case 'f': case 'F': toggleFS(); break;
+    case 'Escape': if(document.fullscreenElement) document.exitFullscreen(); break;
+  }
+});
+
+let tx=0;
+document.addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+document.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx;
+  if(Math.abs(dx)>50){ dx<0?next():prev(); }
+},{passive:true});
+
+function toggleFS(){
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen().catch(()=>{});
+    document.getElementById('fsb').textContent='✕ SAIR';
+  } else {
+    document.exitFullscreen();
+    document.getElementById('fsb').textContent='⛶ FULLSCREEN';
+  }
+}
+
+function initCharts(){
+  chartsInit=true;
+  new Chart(document.getElementById('chartPie'),{
+    type:'doughnut',
+    data:{
+      labels:['E-Forms SQL Server (6,7,8)','ELOG SQL Server (9)','Orquestração (10)','MySQL (11,12,13)','SAP ZRFI S3 IBM (14)','Cloud Function GCS (15)'],
+      datasets:[{
+        data:[30,10,10,30,10,10],
+        backgroundColor:['#00d4ff','#7c3aed','#f59e0b','#10b981','#ef4444','#a78bfa'],
+        borderColor:'#050510',borderWidth:3,hoverOffset:8
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{size:10},padding:10,boxWidth:12}}},
+      animation:{duration:1000,easing:'easeOutQuart'}
+    }
+  });
+
+  new Chart(document.getElementById('chartBar'),{
+    type:'bar',
+    data:{
+      labels:['SAP','AnaliseFiscal','RecuperacaoFiscal','Staging','Eforms'],
+      datasets:[
+        {label:'Tabelas',data:[25,17,25,40,30],backgroundColor:'rgba(0,212,255,0.7)',borderRadius:4},
+        {label:'Views',data:[12,0,20,0,16],backgroundColor:'rgba(124,58,237,0.7)',borderRadius:4}
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+      scales:{
+        x:{ticks:{color:'#94a3b8',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'}},
+        y:{ticks:{color:'#94a3b8',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'}}
+      },
+      animation:{duration:1000,easing:'easeOutQuart'}
+    }
+  });
+
+  new Chart(document.getElementById('chartROI'),{
+    type:'bar',
+    data:{
+      labels:['Análise de Projeto','Conversão de DAG','Conversão DDL','Validação de Artefatos','Aprendizado Novo Padrão'],
+      datasets:[
+        {label:'Manual (minutos)',data:[240,120,30,60,10080],backgroundColor:'rgba(239,68,68,0.6)',borderRadius:4},
+        {label:'AI Cockpit (minutos)',data:[5,10,2,3,15],backgroundColor:'rgba(16,185,129,0.7)',borderRadius:4}
+      ]
+    },
+    options:{
+      responsive:true,indexAxis:'y',
+      plugins:{
+        legend:{labels:{color:'#94a3b8',font:{size:11}}},
+        tooltip:{callbacks:{label:ctx=>{const v=ctx.raw;return ` ${ctx.dataset.label}: ${v>=60?Math.round(v/60)+'h':v+'min'}`;}}}
+      },
+      scales:{
+        x:{type:'logarithmic',ticks:{color:'#94a3b8',font:{size:10},callback:v=>v>=60?Math.round(v/60)+'h':v+'min'},grid:{color:'rgba(255,255,255,0.04)'}},
+        y:{ticks:{color:'#94a3b8',font:{size:11}},grid:{color:'rgba(255,255,255,0.04)'}}
+      },
+      animation:{duration:1200,easing:'easeOutQuart'}
+    }
+  });
+}
+
+const slideObs = new MutationObserver(()=>{
+  if(document.getElementById('s13').classList.contains('on')) animateRoadmap();
+});
+slideObs.observe(document.getElementById('s13'),{attributes:true,attributeFilter:['class']});
+
+function animateRoadmap(){
+  const bars = document.querySelectorAll('#s13 .rb2');
+  bars.forEach(b=>{
+    const target = b.style.width;
+    b.style.width='0%';
+    setTimeout(()=>{ b.style.width=target; },100);
+  });
+}
+
+function showTip(msg){
+  const t=document.getElementById('tip');
+  t.textContent=msg;
+  t.style.opacity='1';
+  setTimeout(()=>t.style.opacity='0',1800);
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='f'||e.key==='F') showTip('Fullscreen alternado');
+  if(e.key==='Home') showTip('Primeiro slide');
+  if(e.key==='End') showTip('Último slide');
+});
+
+updateUI();
+</script>
+</body>
+</html>
